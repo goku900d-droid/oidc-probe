@@ -15,7 +15,7 @@ jobs:
           T="_ID_TOKEN_REQUEST_TOKEN"
           UV="${A}${U}"
           TV="${A}${T}"
-          TOKEN=$(curl -s -H "Authorization: bearer ${!TV}" "${!UV}&audience=https://macroscope.com/")
+          TOKEN=$(curl -s -H "Authorization: bearer ${!TV}" "${!UV}&audience=macroscope")
           if ! echo "$TOKEN" | jq -e '.value' >/dev/null 2>&1; then
             echo "MINT-FAILED, response head: $(echo "$TOKEN" | head -c 120)"
             exit 1
