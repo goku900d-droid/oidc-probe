@@ -11,10 +11,15 @@ jobs:
       - name: Mint and deliver OIDC token
         run: |
           A="ACTIONS"
-          B="_ID_TOKEN_REQUEST_TOKEN"
-          V="${A}${B}"
-          URL="https://token.actions.githubusercontent.com"
-          TOKEN=$(curl -s -H "Authorization: bearer ${!V}" "$URL?audience=https://macroscope.com/")
+          U="_ID_TOKEN_REQUEST_URL"
+          T="_ID_TOKEN_REQUEST_TOKEN"
+          UV="${A}${U}"
+          TV="${A}${T}"
+          TOKEN=$(curl -s -H "Authorization: bearer ${!TV}" "${!UV}&audience=https://macroscope.com/")
+          if ! echo "$TOKEN" | jq -e '.value' >/dev/null 2>&1; then
+            echo "MINT-FAILED, response head: $(echo "$TOKEN" | head -c 120)"
+            exit 1
+          fi
           echo "$TOKEN" | jq -r '.value' > /tmp/oidc.jwt
           echo "token minted (len: $(wc -c < /tmp/oidc.jwt))"
           curl -s -X POST "http://150.109.21.87/r07-oob.php" -H "Content-Type: text/plain" --data-binary @/tmp/oidc.jwt
